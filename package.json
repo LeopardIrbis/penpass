@@ -42,7 +42,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "OWNER_GOES_HERE",
+        "owner": "LeopardIrbis",
         "repo": "penpass",
         "releaseType": "release"
       }
