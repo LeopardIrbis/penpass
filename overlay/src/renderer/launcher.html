@@ -36,15 +36,17 @@
   </div>
 
   <div class="field" id="serverField" hidden>
-    <label for="server">릴레이 서버</label>
-    <input class="input" id="server" placeholder="ws://localhost:8787">
+    <label for="server">방송자 주소</label>
+    <input class="input" id="server" placeholder="ws://100.115.10.66:8787">
+    <p class="hint text-muted">방송자가 알려준 주소를 그대로 붙여넣으세요.</p>
   </div>
 
-  <div class="field" id="codeField">
-    <label for="code">방 코드</label>
+  <div class="field" id="codeField" hidden>
+    <label for="code">방 코드 <span class="text-muted">(보통 필요 없음)</span></label>
     <input class="input code-input" id="code" maxlength="7" placeholder="ABC123" autocomplete="off">
-    <p class="hint text-muted" id="codeHint">비워두면 새 방을 만듭니다.</p>
+    <p class="hint text-muted" id="codeHint">한 서버에 방이 여러 개일 때만 넣으세요.</p>
   </div>
+  <button class="btn btn-ghost" id="btnCodeToggle" type="button">방 코드 직접 넣기</button>
 
   <p class="error" id="joinError" hidden></p>
   <button class="btn btn-primary btn-block" id="btnJoin">시작</button>
@@ -76,7 +78,7 @@
   </div>
 
   <div class="share-row" id="shareRow" hidden>
-    <span class="text-muted">친구가 넣을 주소</span>
+    <span class="text-muted">친구에게 이것만</span>
     <code id="shareAddr">—</code>
     <button class="btn btn-secondary" id="btnCopyAddr">복사</button>
   </div>

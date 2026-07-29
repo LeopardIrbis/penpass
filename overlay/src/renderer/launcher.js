@@ -9,6 +9,7 @@
     name: $('name'), server: $('server'), code: $('code'),
     codeField: $('codeField'), codeHint: $('codeHint'),
     selfHost: $('selfHost'), selfHostField: $('selfHostField'), serverField: $('serverField'),
+    codeToggle: $('btnCodeToggle'),
     shareRow: $('shareRow'), shareAddr: $('shareAddr'), hostOnly: $('hostOnly'),
     portNote: $('portNote'),
     joinError: $('joinError'), panelError: $('panelError'),
@@ -42,15 +43,28 @@
   }
   el.selfHost.addEventListener('change', syncRoleFields);
 
-  /** 방송자는 서버를 직접 돌릴 수 있으므로 주소 칸을 숨긴다. 시청자는 늘 필요하다. */
+  /**
+   * 방송자는 서버를 직접 돌리므로 주소 칸이 필요 없다.
+   * 시청자는 **주소 하나만** 있으면 된다 — 릴레이에 방이 하나뿐이면 서버가 알아서
+   * 그 방에 넣어준다. 방 코드는 서버 하나에 방이 여럿일 때만 쓰는 예비 수단이다.
+   */
   function syncRoleFields() {
     const isHost = role === P.ROLE.HOST;
     el.codeHint.textContent = isHost
       ? '비워두면 새 방을 만듭니다.'
-      : '방송자가 알려준 6자리 코드를 넣으세요.';
+      : '한 서버에 방이 여러 개일 때만 넣으세요.';
     el.selfHostField.hidden = !isHost;
     el.serverField.hidden = isHost && el.selfHost.checked;
+    // 방송자는 코드를 지정할 일이 있지만, 시청자에겐 기본적으로 감춘다.
+    el.codeToggle.hidden = isHost;
+    el.codeField.hidden = isHost ? false : !codeShown;
   }
+  let codeShown = false;
+  el.codeToggle.onclick = () => {
+    codeShown = !codeShown;
+    el.codeToggle.textContent = codeShown ? '방 코드 숨기기' : '방 코드 직접 넣기';
+    syncRoleFields();
+  };
   syncRoleFields();
 
   el.code.addEventListener('input', () => {
@@ -59,12 +73,22 @@
 
   $('btnJoin').onclick = async () => {
     const name = el.name.value.trim();
-    const code = P.normalizeRoomCode(el.code.value);
     const selfHosting = role === P.ROLE.HOST && el.selfHost.checked;
     let serverUrl = el.server.value.trim() || DEFAULTS.server;
+    let code = P.normalizeRoomCode(el.code.value);
+
+    /* 주소 뒤에 코드가 붙어 있으면(ws://호스트:포트/ABC123) 알아서 떼어낸다.
+       한 줄만 복사해 붙여넣는 사람이 대부분이다. */
+    const tail = serverUrl.match(/^(wss?:\/\/[^/]+)\/([A-Za-z0-9]{6})\/?$/);
+    if (tail) {
+      serverUrl = tail[1];
+      if (!code) code = P.normalizeRoomCode(tail[2]);
+    }
 
     if (!name) return showError(el.joinError, '닉네임을 넣어 주세요.');
-    if (role === P.ROLE.VIEWER && code.length !== 6) return showError(el.joinError, '방 코드는 6자리입니다.');
+    if (role === P.ROLE.VIEWER && code && code.length !== 6) {
+      return showError(el.joinError, '방 코드는 6자리입니다. 모르면 비워두세요.');
+    }
 
     if (selfHosting) {
       // 앱 안에서 릴레이를 띄우고 거기에 붙는다.
@@ -300,8 +324,8 @@
       return `${url} 에 닿지 못했습니다. 다른 프로그램이 8787 포트를 쓰고 있는지 확인해 주세요.`;
     }
     return `${url} 에 닿지 못했습니다.\n`
-      + '· 방송자가 펜패스를 켜고 방을 만들었는지\n'
-      + '· 방송자가 알려준 주소를 그대로 넣었는지\n'
+      + '· 방송자가 펜패스를 켜고 시작했는지\n'
+      + '· 주소를 그대로(ws:// 까지) 붙여넣었는지\n'
       + '· 방송자 쪽 방화벽에서 펜패스를 허용했는지\n'
       + `확인해 주세요.${message ? ` (${message})` : ''}`;
   }

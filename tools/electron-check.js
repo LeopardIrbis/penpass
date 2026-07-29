@@ -296,11 +296,17 @@ async function run(host) {
   const viewer = new App('viewer', 9224);
   const viewerLauncher = await viewer.page('launcher.html', 'typeof window.PenPass === "object"');
 
+  // 방 코드는 안 넣는다. 주소만으로 들어가져야 한다.
+  check('시청자에게 방 코드 칸은 기본으로 감춤',
+    await viewerLauncher.eval(`(() => {
+      document.querySelector('input[name="role"][value="viewer"]').click();
+      return document.getElementById('codeField').hidden;
+    })()`));
+
   await viewerLauncher.eval(`
-    document.querySelector('input[name="role"][value="viewer"]').click();
     document.getElementById('name').value = '김훈수';
     document.getElementById('server').value = 'ws://127.0.0.1:${relayPort}';
-    document.getElementById('code').value = '${code}';
+    document.getElementById('code').value = '';
     setTimeout(() => document.getElementById('btnJoin').click(), 0); true`);
 
   const viewerOverlay = await viewer.page('overlay.html', 'typeof window.PenPassRender === "object"');

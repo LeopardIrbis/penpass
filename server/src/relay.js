@@ -111,6 +111,18 @@ function createRelay(options = {}) {
           return fail('그 방에는 이미 방송자가 있습니다.');
         }
         room = target;
+      } else if (!code) {
+        /* 코드 없이 주소만 들고 온 경우.
+           릴레이는 보통 방송자 PC 에서 방 하나만 돌리므로, 열려 있는 방이 하나면
+           그게 곧 그 방이다. 코드를 따로 주고받게 하는 건 군더더기다. */
+        const open = [...rooms.values()].filter((r) => r.hostId !== null);
+        if (open.length === 1) {
+          room = open[0];
+        } else if (open.length === 0) {
+          return fail('아직 열린 방이 없습니다. 방송자가 펜패스를 켜고 시작했는지 확인해 주세요.');
+        } else {
+          return fail('이 서버에 방이 여러 개입니다. 방 코드를 함께 넣어 주세요.');
+        }
       } else {
         if (code.length !== 6) return fail('방 코드는 6자리입니다.');
         room = rooms.get(code);

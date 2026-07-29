@@ -55,17 +55,19 @@ GitHub Releases 에 올린 새 버전을 앱이 알아서 받아온다.
 
 ### 새 버전 내보내기
 
-1. `package.json` 의 `version` 을 올린다.
-2. 토큰을 넣고 빌드+업로드를 한 번에 한다. 토큰은 `repo` 권한이 있는
-   [personal access token](https://github.com/settings/tokens) 이면 된다.
+**손으로 파일을 올리지 않는다.** 태그만 밀면 GitHub Actions 가 빌드해서 릴리스까지
+만든다. 토큰도 필요 없다 — Actions 가 자기 토큰을 쓴다.
 
 ```bash
-set GH_TOKEN=ghp_xxxxxxxx && npm run release
+npm version patch && git push && git push --tags
 ```
 
-`dist/` 에 exe 와 함께 `latest.yml` 이 만들어지고 릴리스로 올라간다. 앱은 그
-`latest.yml` 을 보고 새 버전인지 판단하므로, **셋 다 같은 릴리스에 올라가야 한다.**
-`npm run release` 는 그걸 알아서 한다.
+`npm version patch` 가 `package.json` 버전을 올리고 커밋과 태그를 함께 만든다.
+태그가 올라가면 [Actions](https://github.com/LeopardIrbis/penpass/actions) 가
+테스트를 돌리고, exe·`latest.yml`·blockmap 을 릴리스에 붙인다. 몇 분 뒤 각자의 앱이
+알아서 받아간다.
+
+기능이 늘었으면 `patch` 대신 `minor` 를 쓰면 된다.
 
 ## 쓰는 법
 
@@ -83,7 +85,8 @@ set GH_TOKEN=ghp_xxxxxxxx && npm run release
 **시청자**
 
 1. 역할을 **시청자**로 바꾸고 닉네임을 넣는다.
-2. 방송자가 준 주소를 "릴레이 서버"에, 방 코드를 "방 코드"에 넣고 **시작**.
+2. 방송자가 준 **주소만** 붙여넣고 **시작**. 방 코드는 필요 없다 — 그 서버에 방이
+   하나뿐이면 알아서 들어간다.
 3. 노란 테두리 창이 하나 뜬다. **이 창 안쪽이 곧 상대방 화면이다.** 위쪽 손잡이를
    잡고 옮기고, 모서리를 끌어 크기를 맞춰서 Discord 방송 화면 위에 얹어둔다.
    방송을 전체화면으로 보고 있으면 **화면 전체로** 버튼 한 번이면 된다.

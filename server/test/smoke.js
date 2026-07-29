@@ -111,6 +111,16 @@ async function run() {
   check('없는 방은 거절', /없습니다/.test(err.message));
   bad.close();
 
+  // 주소만 알면 들어갈 수 있어야 한다. 코드를 따로 주고받는 건 군더더기다.
+  const noCode = new Client('nocode');
+  await noCode.ready;
+  noCode.send(P.C.HELLO, { role: P.ROLE.VIEWER, name: '코드없음' });
+  const joined = await noCode.wait((m) => m.t === P.S.WELCOME || m.t === P.S.ERROR, '코드 없이 입장');
+  check('코드 없이 주소만으로 들어감', joined.t === P.S.WELCOME && joined.room.code === code,
+    joined.message || joined.room?.code);
+  noCode.close();
+  await sleep(150);
+
   // ── 들어온 사람은 바로 그린다 ───────────────────────────────
   // 방 코드를 아는 사람만 들어오므로 따로 허락받을 필요가 없다.
   console.log('\n들어오면 바로 그리기');
