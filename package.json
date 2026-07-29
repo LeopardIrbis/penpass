@@ -1,0 +1,68 @@
+{
+  "name": "penpass",
+  "productName": "펜패스",
+  "version": "0.1.0",
+  "private": true,
+  "description": "화면공유 위에 같이 낙서하는 투명 오버레이",
+  "main": "overlay/src/main/main.js",
+  "author": "PenPass",
+  "scripts": {
+    "start": "electron .",
+    "server": "node server/src/index.js",
+    "test": "node server/test/smoke.js && node overlay/test/render.test.js && node tools/verify-findings.js",
+    "verify": "node tools/verify-findings.js",
+    "test:app": "node tools/electron-check.js",
+    "dev:host": "node tools/fake-host.js",
+    "dev:web": "node tools/dev-static.js",
+    "dist": "electron-builder --win --publish never",
+    "dist:dir": "electron-builder --win --dir",
+    "release": "electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.9",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.penpass",
+    "productName": "PenPass",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "overlay/src/**/*",
+      "server/src/**/*",
+      "shared/**/*",
+      "package.json",
+      "!**/*.test.js"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "OWNER_GOES_HERE",
+        "repo": "penpass",
+        "releaseType": "release"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "PenPass-${version}-setup.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "펜패스"
+    }
+  }
+}

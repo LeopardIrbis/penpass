@@ -1,0 +1,180 @@
+/* 오버레이 창은 화면 전체를 덮는 투명 유리다.
+   배경은 절대 칠하지 않는다 — 아래의 게임/Discord가 그대로 보여야 한다. */
+html, body.overlay-body {
+  width: 100%; height: 100%; margin: 0; padding: 0;
+  background: transparent !important;
+  overflow: hidden;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#ink {
+  position: fixed; inset: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+}
+
+/* ── 창 테두리 = 방송 영역 ────────────────────────────────────
+   이 창 안쪽이 곧 방송자 화면이다. 창을 옮기고 크기를 바꿔서 Discord 방송
+   화면 위에 얹어두면 좌표가 맞는다. */
+.frame {
+  position: fixed; inset: 0;
+  pointer-events: none;
+  /* 정렬의 기준선이다. 밝은 게임 장면 위에서도 사라지지 않게 그림자를 깐다. */
+  border: 1px solid var(--ink-yellow);
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.55);
+}
+.frame .mark {
+  position: absolute; width: 20px; height: 20px;
+  color: var(--ink-yellow);
+  filter: drop-shadow(0 0 2px rgba(0,0,0,.9));
+}
+.frame .mark::before, .frame .mark::after { content: ""; position: absolute; background: currentColor; }
+.frame .mark::before { width: 2px; height: 100%; }
+.frame .mark::after  { height: 2px; width: 100%; }
+.frame .mark.tl { top: 0; left: 0; }
+.frame .mark.tr { top: 0; right: 0; }
+.frame .mark.tr::before { right: 0; }
+.frame .mark.bl { bottom: 0; left: 0; }
+.frame .mark.bl::after { bottom: 0; }
+.frame .mark.br { bottom: 0; right: 0; }
+.frame .mark.br::before { right: 0; }
+.frame .mark.br::after { bottom: 0; }
+
+/* 크기 조절 손잡이 — 테두리에 붙은 넉넉한 잡이 영역.
+   z-index 를 잡기 바(10)보다 높게 둬야 위쪽 세 개를 실제로 잡을 수 있다. */
+.grip { position: absolute; pointer-events: auto; z-index: 20; }
+.grip[data-resize="n"]  { top: -3px; left: 12px; right: 12px; height: 10px; cursor: ns-resize; }
+.grip[data-resize="s"]  { bottom: -3px; left: 12px; right: 12px; height: 10px; cursor: ns-resize; }
+.grip[data-resize="w"]  { left: -3px; top: 12px; bottom: 12px; width: 10px; cursor: ew-resize; }
+.grip[data-resize="e"]  { right: -3px; top: 12px; bottom: 12px; width: 10px; cursor: ew-resize; }
+.grip[data-resize="nw"] { top: -3px; left: -3px; width: 18px; height: 18px; cursor: nwse-resize; }
+.grip[data-resize="ne"] { top: -3px; right: -3px; width: 18px; height: 18px; cursor: nesw-resize; }
+.grip[data-resize="sw"] { bottom: -3px; left: -3px; width: 18px; height: 18px; cursor: nesw-resize; }
+.grip[data-resize="se"] { bottom: -3px; right: -3px; width: 18px; height: 18px; cursor: nwse-resize; }
+
+/* 창을 옮기는 손잡이 */
+.grab-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+  display: flex; align-items: center; gap: 8px;
+  /* 위쪽 크기조절 손잡이가 잡히도록 위 6px 은 비워 둔다. */
+  margin-top: 6px;
+  padding: 5px 8px 5px 10px; font-size: 12px;
+  background: rgba(11,13,14,.8); color: #e9ebed;
+  cursor: move; user-select: none;
+}
+.grab-bar #grabLabel { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grab-bar .btn { padding: 3px 9px; font-size: 12px; color: #e9ebed; border-color: rgba(255,255,255,.3); cursor: pointer; }
+.grab-bar .btn:hover { background: rgba(255,255,255,.14); }
+.grab-bar.dragging { background: rgba(89,128,166,.9); }
+.grab-bar .bar-x { padding: 3px 6px; }
+.grab-bar .bar-x:hover { background: var(--ink-red); border-color: var(--ink-red); color: #fff; }
+
+.host-quit-hint {
+  position: fixed; bottom: 34px; right: 14px;
+  padding: 4px 9px; font-size: 11px;
+  /* 방송자가 화면에서 볼 수 있는 유일한 안내다. 밝은 장면에서도 읽혀야 한다. */
+  background: rgba(11,13,14,.82); color: rgba(233,235,237,.92);
+  pointer-events: none;
+}
+.host-quit-hint b { color: #fff; }
+
+/* 종횡비가 달라서 창보다 좁아진 실제 기준면 */
+.area {
+  position: fixed; pointer-events: none;
+  outline: 1px dashed color-mix(in srgb, var(--ink-yellow) 45%, transparent);
+}
+.area-label {
+  position: absolute; bottom: 2px; right: 4px;
+  padding: 1px 5px; font-size: 10px;
+  background: rgba(11,13,14,.7); color: var(--ink-yellow);
+  white-space: nowrap;
+}
+
+/* ── 시청자 툴바 (목업 1a) ───────────────────────────────────── */
+.toolbar {
+  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+  z-index: 10;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  /* 창을 작게 줄여도 잘려 나가지 않게 접히도록 둔다. 예전엔 nowrap 이라
+     색·굵기·실행취소에 아예 손이 닿지 않았다. */
+  flex-wrap: wrap;
+  max-width: calc(100% - 16px);
+  padding: 7px 12px;
+  background: var(--color-bg); box-shadow: var(--shadow-lg);
+}
+.toolbar .vr { flex: none; }
+.toolbar .vr { width: 1px; height: 22px; background: var(--color-divider); }
+.btn.sq { width: 30px; height: 30px; }
+
+.swatches, .widths { display: flex; align-items: center; gap: 8px; }
+.swatch {
+  width: 15px; height: 15px; border-radius: 50%;
+  cursor: pointer; border: 0; padding: 0;
+}
+.swatch[aria-pressed="true"] { outline: 2px solid var(--color-text); outline-offset: 2px; }
+.wdot {
+  border-radius: 50%; background: var(--color-neutral-500);
+  cursor: pointer; border: 0; padding: 0;
+}
+.wdot[aria-pressed="true"] { background: var(--color-text); }
+
+/* ── 펜 없는 시청자 상태 바 (목업 1b) ────────────────────────── */
+.status-bar {
+  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 14px; font-size: 13px; white-space: nowrap;
+  background: var(--color-bg); box-shadow: var(--shadow-lg);
+}
+.status-bar .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-neutral-400); }
+.status-bar .dot.live { background: var(--color-accent); }
+.status-bar .dot.warn { background: var(--ink-red); }
+.status-bar.is-error { border-color: var(--ink-red); box-shadow: 0 0 0 1px var(--ink-red), var(--shadow-lg); }
+
+/* 잠겼을 때 도구는 못 쓰지만 실행취소·지우기는 살아 있어야 한다. */
+.seg-opt.is-off { opacity: .4; cursor: not-allowed; }
+
+/* ── 방송자 HUD (목업 1c) ────────────────────────────────────── */
+.host-hud {
+  position: fixed; top: 14px; right: 14px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 12px; font-size: 12px;
+  background: rgba(11,13,14,.72); color: #e9ebed;
+  pointer-events: none;
+}
+.host-hint {
+  position: fixed; bottom: 14px; right: 14px;
+  padding: 5px 10px; font-size: 11px;
+  background: rgba(11,13,14,.82); color: rgba(233,235,237,.92);
+  pointer-events: none;
+}
+
+/* 게임 위에 뜨는 펜 요청. 방송자는 게임 중이라 컨트롤 패널을 못 보므로
+   이게 유일하게 눈에 들어오는 알림이다. 눈에 띄되 화면 가운데는 비운다. */
+.host-request {
+  /* 버튼 없는 알림이다. 게임 클릭을 절대 가로채면 안 된다. */
+  pointer-events: none;
+  position: fixed; left: 50%; top: 26px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; white-space: nowrap;
+  background: var(--color-bg); box-shadow: var(--shadow-lg);
+  animation: pp-nudge .5s ease-out;
+}
+.host-request .host-request-who { display: flex; flex-direction: column; }
+.host-request .host-request-who b { font-size: 14px; }
+.host-request .host-request-who small { font-size: 11px; }
+.host-request .btn { padding: 5px 12px; }
+.host-request kbd {
+  font: 600 10px ui-monospace, Menlo, monospace;
+  padding: 1px 4px; margin-left: 4px;
+  background: rgba(255, 255, 255, .22);
+}
+.host-request .btn-secondary kbd { background: color-mix(in srgb, var(--color-text) 10%, transparent); }
+
+@keyframes pp-nudge {
+  from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+[hidden] { display: none !important; }

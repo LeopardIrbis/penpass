@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:">
+<title>펜패스</title>
+<link rel="stylesheet" href="ds.css">
+<link rel="stylesheet" href="launcher.css">
+</head>
+<body>
+
+<!-- ── 1. 접속 화면 ──────────────────────────────────────────── -->
+<section id="joinView" class="pane">
+  <header class="brand">
+    <h3>펜패스</h3>
+    <p class="text-muted">화면공유 위에 같이 낙서하기</p>
+  </header>
+
+  <div class="seg role-seg" id="roleSeg">
+    <label class="seg-opt"><input type="radio" name="role" value="host" checked>방송자 — 내 화면에 받기</label>
+    <label class="seg-opt"><input type="radio" name="role" value="viewer">시청자 — 남의 화면에 그리기</label>
+  </div>
+
+  <div class="field">
+    <label for="name">닉네임</label>
+    <input class="input" id="name" maxlength="24" placeholder="방에서 보일 이름">
+  </div>
+
+  <div class="field" id="selfHostField">
+    <label class="checkline">
+      <input type="checkbox" id="selfHost" checked>
+      <span>이 PC에서 서버도 같이 돌리기</span>
+    </label>
+    <p class="hint text-muted">켜두면 따로 서버를 띄울 필요가 없습니다.</p>
+  </div>
+
+  <div class="field" id="serverField" hidden>
+    <label for="server">릴레이 서버</label>
+    <input class="input" id="server" placeholder="ws://localhost:8787">
+  </div>
+
+  <div class="field" id="codeField">
+    <label for="code">방 코드</label>
+    <input class="input code-input" id="code" maxlength="7" placeholder="ABC123" autocomplete="off">
+    <p class="hint text-muted" id="codeHint">비워두면 새 방을 만듭니다.</p>
+  </div>
+
+  <p class="error" id="joinError" hidden></p>
+  <button class="btn btn-primary btn-block" id="btnJoin">시작</button>
+
+  <p class="foot text-muted">
+    방송자는 Discord에서 <b>모니터 전체</b>를 공유해야 낙서가 다른 사람에게도 보입니다.
+    게임은 테두리 없는 창 모드로 두세요.
+  </p>
+
+  <div class="update-row" id="updateRow" hidden>
+    <span class="update-dot" id="updateDot"></span>
+    <span class="update-text" id="updateText"></span>
+    <button class="btn btn-primary" id="btnUpdateNow" hidden>지금 재시작</button>
+  </div>
+</section>
+
+<!-- ── 2. 컨트롤 패널 (목업 1d) ──────────────────────────────── -->
+<section id="panelView" class="pane" hidden>
+  <header class="panel-head">
+    <h4>펜패스 컨트롤</h4>
+    <span class="tag tag-accent" id="statusTag"><span class="dot"></span>연결 중</span>
+  </header>
+
+  <div class="room-row blueprint">
+    <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+    <span class="text-muted">방 코드</span>
+    <b class="room-code" id="roomCode">------</b>
+    <button class="btn btn-secondary" id="btnCopy">복사</button>
+  </div>
+
+  <div class="share-row" id="shareRow" hidden>
+    <span class="text-muted">친구가 넣을 주소</span>
+    <code id="shareAddr">—</code>
+    <button class="btn btn-secondary" id="btnCopyAddr">복사</button>
+  </div>
+  <p class="hint text-muted" id="portNote" hidden></p>
+
+  <h6 class="text-muted">참가자</h6>
+  <div id="memberList" class="member-list"></div>
+
+  <hr class="hr">
+
+  <div class="panel-head">
+    <h6 class="text-muted" id="strokeCount">화면의 낙서 · 0개</h6>
+  </div>
+
+  <div id="hostOnly" hidden>
+    <div class="panel-head" style="margin-bottom:10px">
+      <span class="text-muted" style="font-size:12px">방송자만 쓸 수 있습니다</span>
+      <button class="btn btn-secondary" id="btnClearAll">모두 지우기</button>
+    </div>
+    <div class="seg lock-seg" id="lockSeg">
+      <label class="seg-opt"><input type="radio" name="lock" value="open" checked>낙서 허용</label>
+      <label class="seg-opt"><input type="radio" name="lock" value="locked">잠금</label>
+    </div>
+  </div>
+
+  <div id="strokeList" class="stroke-list"></div>
+
+  <p class="error" id="panelError" hidden></p>
+  <span class="spacer"></span>
+  <div class="update-row" id="updateRowPanel" hidden>
+    <span class="update-dot" id="updateDotPanel"></span>
+    <span class="update-text" id="updateTextPanel"></span>
+    <button class="btn btn-primary" id="btnUpdateNowPanel" hidden>지금 재시작</button>
+  </div>
+  <p class="foot text-muted" id="panelFoot"></p>
+  <button class="btn btn-secondary btn-block" id="btnLeave">나가기</button>
+</section>
+
+<script src="../../../shared/protocol.js"></script>
+<script src="dev-shim.js"></script>
+<script src="launcher.js"></script>
+</body>
+</html>

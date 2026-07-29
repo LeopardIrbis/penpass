@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src ws: wss:; img-src 'self' data:">
+<title>펜패스 오버레이</title>
+<link rel="stylesheet" href="ds.css">
+<link rel="stylesheet" href="overlay.css">
+</head>
+<body class="overlay-body">
+
+<canvas id="ink"></canvas>
+
+<!-- 창 테두리 = 방송 영역. 시청자에게만 보인다. -->
+<div id="frame" class="frame" hidden>
+  <div class="grip" data-resize="nw"></div><div class="grip" data-resize="n"></div><div class="grip" data-resize="ne"></div>
+  <div class="grip" data-resize="w"></div><div class="grip" data-resize="e"></div>
+  <div class="grip" data-resize="sw"></div><div class="grip" data-resize="s"></div><div class="grip" data-resize="se"></div>
+  <i class="mark tl"></i><i class="mark tr"></i><i class="mark bl"></i><i class="mark br"></i>
+</div>
+
+<!-- 창을 옮기는 손잡이 -->
+<div id="grabBar" class="grab-bar" data-ui hidden>
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"></path></svg>
+  <span id="grabLabel">이 창을 방송 화면에 맞춰 놓으세요</span>
+  <button class="btn btn-secondary" id="btnFill" title="방송을 전체화면으로 보는 경우">화면 전체로</button>
+  <button class="btn btn-secondary" id="btnPanel" title="방 정보와 참가자 보기">패널</button>
+  <button class="btn btn-secondary bar-x" id="btnQuit" title="펜패스 끄기">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+  </button>
+</div>
+
+<!-- 방송 영역 안쪽 (종횡비가 다를 때만 창보다 작아진다) -->
+<div id="area" class="area" hidden><span id="areaLabel" class="area-label"></span></div>
+
+<!-- 시청자 툴바 (목업 1a) -->
+<div id="toolbar" class="toolbar blueprint" data-ui hidden>
+  <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+
+  <div class="seg" id="tools">
+    <label class="seg-opt"><input type="radio" name="tool" value="pen" checked>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path></svg>펜</label>
+    <label class="seg-opt"><input type="radio" name="tool" value="rect">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="4" width="16" height="16"></rect></svg>사각형</label>
+    <label class="seg-opt"><input type="radio" name="tool" value="laser">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3"></path></svg>레이저</label>
+  </div>
+
+  <span class="vr"></span>
+  <div class="swatches" id="swatches"></div>
+
+  <span class="vr"></span>
+  <div class="widths" id="widths"></div>
+
+  <span class="vr"></span>
+  <button class="btn btn-icon sq" id="btnUndo" title="실행 취소">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"></path><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path></svg>
+  </button>
+  <button class="btn btn-icon sq" id="btnClearMine" title="내 낙서 지우기">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"></path><path d="M22 21H7"></path></svg>
+  </button>
+  <span class="vr"></span>
+  <button class="btn btn-secondary" id="btnDrawToggle" title="그리기 켜기/끄기 (Ctrl+Shift+D)">그리기 ON</button>
+</div>
+
+<!-- 연결 상태 / 잠금 안내 -->
+<div id="statusBar" class="status-bar blueprint" data-ui hidden>
+  <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+  <span class="dot" id="statusDot"></span>
+  <span id="statusText">연결 중…</span>
+</div>
+
+<!-- 방송자 HUD 칩 (목업 1c) -->
+<div id="hostHud" class="host-hud" hidden>
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#ffd23f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path></svg>
+  <span id="hostHudText">펜 없음</span>
+</div>
+<div id="hostHint" class="host-hint" hidden>낙서 0개 · F8 모두 지우기 · F9 펜 회수</div>
+
+<!-- 방송자는 컨트롤 패널 창으로 끈다. 그 창을 찾지 못할 때를 위한 안내. -->
+<div id="hostQuitHint" class="host-quit-hint" hidden><b>F10</b> 컨트롤 패널 열기 (끄기도 거기서)</div>
+
+<!-- 누가 들어오면 게임 위에 잠깐 알려준다 -->
+<div id="hostRequest" class="host-request blueprint" hidden>
+  <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+  <span class="avatar" id="hostReqAvatar">?</span>
+  <span class="host-request-who">
+    <b id="hostReqName">—</b>
+    <small class="text-muted" id="hostReqSub">님이 들어왔습니다</small>
+  </span>
+</div>
+
+<script src="../../../shared/protocol.js"></script>
+<script src="../../../shared/render.js"></script>
+<script src="dev-shim.js"></script>
+<script src="net.js"></script>
+<script src="overlay.js"></script>
+</body>
+</html>
