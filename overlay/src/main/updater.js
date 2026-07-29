@@ -11,8 +11,26 @@
  */
 
 const { app } = require('electron');
+const fs = require('fs');
+const path = require('path');
 
 const CHECK_INTERVAL_MS = 60 * 60 * 1000; // 한 시간마다 한 번이면 충분하다
+const PLACEHOLDER_OWNER = 'OWNER_GOES_HERE';
+
+/**
+ * 업데이트를 받아올 곳이 실제로 정해져 있는가.
+ * 저장소를 안 채운 채로 내보내면 매시간 확인에 실패해서 사용자에게 쓸데없는
+ * "확인 실패"만 띄우게 된다. 그럴 바엔 아예 조용히 있는 게 낫다.
+ */
+function feedConfigured() {
+  try {
+    const file = path.join(process.resourcesPath, 'app-update.yml');
+    const yml = fs.readFileSync(file, 'utf8');
+    return !yml.includes(PLACEHOLDER_OWNER);
+  } catch {
+    return false;
+  }
+}
 
 function createUpdater(send) {
   let autoUpdater = null;
@@ -28,6 +46,7 @@ function createUpdater(send) {
     if (!app.isPackaged) return '개발 중에는 업데이트를 확인하지 않습니다.';
     // 포터블은 임시 폴더에서 돌아가므로 자기 자신을 교체할 수 없다.
     if (process.env.PORTABLE_EXECUTABLE_FILE) return '포터블 버전은 자동 업데이트가 안 됩니다.';
+    if (!feedConfigured()) return '업데이트를 받아올 곳이 아직 설정되지 않았습니다.';
     return null;
   }
 
