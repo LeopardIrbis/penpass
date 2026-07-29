@@ -206,9 +206,11 @@
     }
 
     if (msg.t === 'error') {
-      // 방에 못 들어간 상태의 오류는 시청자가 반드시 봐야 한다. 창을 다시 띄운다.
       showError(el.panelError, msg.message);
-      if (!joined) api.showLauncher();
+      /* 방에 못 들어간 시청자는 이 메시지를 봐야 하므로 창을 다시 띄운다.
+         **방송자에게는 절대 하지 않는다** — 게임 중에 창이 튀어나오면 포커스를
+         뺏겨서 총이 안 나간다. 방송자는 오버레이 HUD와 F10 으로 확인한다. */
+      if (!joined && role !== P.ROLE.HOST) api.showLauncher();
       return;
     }
 

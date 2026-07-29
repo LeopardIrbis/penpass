@@ -286,6 +286,24 @@ async function run(host) {
 
   check('방송자 화면엔 HUD만', await hostOverlay.eval(
     '!document.getElementById("hostHud").hidden && document.getElementById("toolbar").hidden'));
+
+  /* 게임 입력을 절대 건드리면 안 된다. FPS 에서 총 쏘는 중에 포커스를 뺏기면
+     입력이 게임에 안 들어간다. 오버레이는 보이기만 하고 만질 수 없어야 한다. */
+  const flags = JSON.parse(await hostOverlay.eval(
+    'window.penpass.windowFlags().then(f => JSON.stringify(f))'));
+  check('방송자 오버레이는 포커스를 받을 수 없음', flags.focusable === false, JSON.stringify(flags));
+  check('떠 있어도 포커스를 안 가져감', flags.focused === false, JSON.stringify(flags));
+  check('그래도 화면에는 떠 있음', flags.visible === true && flags.alwaysOnTop === true,
+    JSON.stringify(flags));
+  check('마우스는 항상 게임으로 흘려보냄', await hostOverlay.eval(`(() => {
+    // 오버레이의 어느 지점을 짚어도 마우스를 받겠다고 하지 않아야 한다.
+    const pts = [[10,10],[innerWidth/2,innerHeight/2],[innerWidth-10,innerHeight-10]];
+    return pts.every(([x,y]) => {
+      const el = document.elementFromPoint(x, y);
+      return !el || getComputedStyle(el).pointerEvents === 'none' || el === document.body
+        || el === document.documentElement;
+    });
+  })()`));
   check('방송자 창은 옮기는 손잡이가 없음', await hostOverlay.eval('document.getElementById("grabBar").hidden'));
 
   const emptyInk = await hostOverlay.ink();

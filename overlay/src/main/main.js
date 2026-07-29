@@ -199,14 +199,21 @@ function createOverlay() {
     transparent: true,
     skipTaskbar: isHost,
     hasShadow: false,
-    focusable: true,
     fullscreenable: false,
+    // 스스로 뜨면서 포커스를 채가지 않는다. 아래에서 showInactive 로 띄운다.
+    show: false,
     webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false },
   };
 
   if (isHost) {
     const { x, y, width, height } = display.bounds;
-    overlayWin = new BrowserWindow({ ...common, x, y, width, height, resizable: false, movable: false });
+    overlayWin = new BrowserWindow({
+      ...common, x, y, width, height, resizable: false, movable: false,
+      /* 방송자는 이 창을 만질 일이 없다. 포커스를 아예 못 받게 막는다 —
+         FPS 에서 총 쏘는 도중에 포커스를 뺏기면 입력이 게임에 안 들어간다.
+         낙서는 그려지기만 하면 되고, 조작은 전역 단축키로 한다. */
+      focusable: false,
+    });
   } else {
     overlayWin = new BrowserWindow({
       ...common,
@@ -215,6 +222,7 @@ function createOverlay() {
       movable: true,
       minWidth: 320,
       minHeight: 180,
+      focusable: true,
       title: '펜패스 — 방송 영역',
     });
   }
@@ -223,6 +231,8 @@ function createOverlay() {
   overlayWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   overlayWin.setIgnoreMouseEvents(true, { forward: true });
   overlayWin.loadFile(path.join(RENDERER, 'overlay.html'));
+  // showInactive: 창을 띄우되 지금 쓰고 있는 창(게임·Discord)의 포커스를 건드리지 않는다.
+  overlayWin.once('ready-to-show', () => overlayWin && overlayWin.showInactive());
 
   overlayWin.on('closed', () => { overlayWin = null; });
   return overlayWin;
@@ -358,6 +368,17 @@ app.whenReady().then(() => {
 
   // ── 시청자 창 옮기기·크기 조절 ──────────────────────────────
   ipcMain.handle('overlay-bounds', () => (overlayWin ? overlayWin.getBounds() : null));
+
+  /** 오버레이가 게임 입력을 건드리지 않는 상태인지 확인용. */
+  ipcMain.handle('overlay-flags', () => {
+    if (!overlayWin) return null;
+    return {
+      focusable: overlayWin.isFocusable(),
+      focused: overlayWin.isFocused(),
+      alwaysOnTop: overlayWin.isAlwaysOnTop(),
+      visible: overlayWin.isVisible(),
+    };
+  });
 
   ipcMain.handle('overlay-set-bounds', (_e, rect) => {
     if (!overlayWin) return null;

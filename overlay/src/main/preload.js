@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('penpass', {
 
   /** 시청자 창 = 방송 영역. 옮기고 크기를 바꾼다. */
   getBounds: () => ipcRenderer.invoke('overlay-bounds'),
+  windowFlags: () => ipcRenderer.invoke('overlay-flags'),
   setBounds: (rect) => ipcRenderer.invoke('overlay-set-bounds', rect),
   fillDisplay: () => ipcRenderer.invoke('overlay-fill-display'),
   setAspect: (aspect) => ipcRenderer.send('overlay-aspect', aspect),

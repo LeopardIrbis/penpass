@@ -30,6 +30,7 @@
     endSession: async () => true,
     setInteractive: noop,
     getBounds: async () => ({ x: 0, y: 0, width: innerWidth, height: innerHeight }),
+    windowFlags: async () => ({ focusable: true, focused: false, alwaysOnTop: false, visible: true }),
     setBounds: async (r) => r,
     fillDisplay: async () => ({ x: 0, y: 0, width: innerWidth, height: innerHeight }),
     setAspect: noop,
