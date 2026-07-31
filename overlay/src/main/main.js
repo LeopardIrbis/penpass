@@ -27,6 +27,12 @@ function reportCrash(where, err, fatal) {
 process.on('uncaughtException', (err) => reportCrash('예기치 못한 오류', err, true));
 process.on('unhandledRejection', (err) => reportCrash('처리되지 않은 실패', err, false));
 
+/* 전체화면 게임이 오버레이를 완전히 덮으면 Chromium 은 그 창을 "안 보인다"고 판단해
+   그리기를 늦추거나 멈춘다. 그러면 낙서가 도착해도 화면이 옛날 상태로 남는다.
+   게임 위에 얹히는 게 본업인 창이므로 그 절약을 통째로 끈다. */
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+
 const RENDERER = path.join(__dirname, '..', 'renderer');
 const PRELOAD = path.join(__dirname, 'preload.js');
 const DEFAULT_PORT = 8787;
@@ -199,7 +205,11 @@ function createOverlay() {
     fullscreenable: false,
     // 스스로 뜨면서 포커스를 채가지 않는다. 아래에서 showInactive 로 띄운다.
     show: false,
-    webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false },
+    webPreferences: {
+      preload: PRELOAD, contextIsolation: true, nodeIntegration: false,
+      // 게임에 가려져 있어도 낙서가 오면 바로 그려야 한다. 늦추지 않는다.
+      backgroundThrottling: false,
+    },
   };
 
   if (isHost) {
