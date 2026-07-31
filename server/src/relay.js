@@ -97,9 +97,15 @@ function createRelay(options = {}) {
 
       let code = P.normalizeRoomCode(msg.room);
       if (role === P.ROLE.HOST) {
-        // 방송자는 방을 만든다. 코드를 안 줬으면 새로 뽑는다.
+        /* 코드를 안 줬으면 우선 **비어 있는 방송자 자리**를 찾는다.
+           방을 여는 쪽이 늘 방송자인 건 아니다 — 방송자가 공유기 뒤에 있으면
+           시청자가 방을 열고 방송자가 거기로 붙는 게 유일한 길이다.
+           그때 새 방을 만들어 버리면 둘이 각자 다른 방에 앉게 된다. */
         if (!code) {
-          do { code = P.makeRoomCode(); } while (rooms.has(code));
+          const vacant = [...rooms.values()].filter((r) => r.canClaimHost(key));
+          if (vacant.length === 1) code = vacant[0].code;
+          else if (vacant.length > 1) return fail('이 서버에 방이 여러 개입니다. 방 코드를 함께 넣어 주세요.');
+          else do { code = P.makeRoomCode(); } while (rooms.has(code));
         }
         let target = rooms.get(code);
         if (!target) {
@@ -113,13 +119,23 @@ function createRelay(options = {}) {
         room = target;
       } else if (!code) {
         /* 코드 없이 주소만 들고 온 경우.
-           릴레이는 보통 방송자 PC 에서 방 하나만 돌리므로, 열려 있는 방이 하나면
-           그게 곧 그 방이다. 코드를 따로 주고받게 하는 건 군더더기다. */
-        const open = [...rooms.values()].filter((r) => r.hostId !== null);
+           릴레이에 방 하나만 돌아가는 게 보통이므로, 방이 하나면 그게 곧 그 방이다.
+           방송자가 아직 안 붙은 방도 세어야 한다 — 시청자가 먼저 방을 열었을 수 있고,
+           그때 "열린 방이 없다"고 내쫓으면 아무도 못 만난다. */
+        const open = [...rooms.values()];
         if (open.length === 1) {
           room = open[0];
         } else if (open.length === 0) {
-          return fail('아직 열린 방이 없습니다. 방송자가 펜패스를 켜고 시작했는지 확인해 주세요.');
+          /* 이 PC에서 서버를 켠 사람이면 방을 만들어 놓고 방송자를 기다린다.
+             방송자가 공유기 뒤에 있을 때 쓰는 길이다. 방송자 자리는 비워 둔다. */
+          if (!msg.openRoom) {
+            return fail('아직 열린 방이 없습니다. 방송자가 펜패스를 켜고 시작했는지 확인해 주세요.');
+          }
+          if (rooms.size >= P.MAX_ROOMS) return fail('서버에 방이 너무 많습니다.');
+          let fresh; do { fresh = P.makeRoomCode(); } while (rooms.has(fresh));
+          room = new Room(fresh);
+          rooms.set(fresh, room);
+          log(`방 생성 ${fresh} (시청자가 엶 — 방송자 자리는 비어 있음)`);
         } else {
           return fail('이 서버에 방이 여러 개입니다. 방 코드를 함께 넣어 주세요.');
         }

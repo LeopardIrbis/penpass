@@ -1,6 +1,7 @@
 /* 런처 + 컨트롤 패널. 소켓은 오버레이가 들고 있고, 여기선 IPC로 명령만 보낸다. */
 (function () {
   const P = window.PenPass;
+  const A = window.PenPassAddr;
   const api = window.penpass;
 
   const $ = (id) => document.getElementById(id);
@@ -9,8 +10,11 @@
     name: $('name'), server: $('server'), code: $('code'),
     codeField: $('codeField'), codeHint: $('codeHint'),
     selfHost: $('selfHost'), selfHostField: $('selfHostField'), serverField: $('serverField'),
+    selfHostLabel: $('selfHostLabel'), selfHostHint: $('selfHostHint'),
+    serverLabel: $('serverLabel'), serverHint: $('serverHint'),
     codeToggle: $('btnCodeToggle'),
     shareRow: $('shareRow'), shareAddr: $('shareAddr'), hostOnly: $('hostOnly'),
+    shareWho: $('shareWho'), shareWarn: $('shareWarn'),
     portNote: $('portNote'),
     joinError: $('joinError'), panelError: $('panelError'),
     statusTag: $('statusTag'), roomCode: $('roomCode'),
@@ -27,6 +31,7 @@
   let role = P.ROLE.HOST;
   let shareInfo = null;      // 친구에게 알려줄 서버 주소
   let shareAlts = [];        // 안 되면 시도해볼 다른 주소들
+  let shareKind = null;      // 그 주소로 누가 닿을 수 있는지 (public/vpn/lan/linklocal)
   let lastServerUrl = null;  // 실제로 붙으려 한 주소 (오류 메시지에 쓴다)
   let portNote = null;       // 기본 포트를 못 써서 비켜갔을 때의 안내
   let joined = false;
@@ -38,13 +43,23 @@
   el.server.value = store.get('server', DEFAULTS.server);
   el.code.value = store.get('code', '');
 
+  /* 역할을 바꾸면 서버를 켤지도 기본값으로 되돌린다 — 방송자는 켜고, 시청자는 끈다.
+     단 사용자가 한 번이라도 직접 만졌다면 그 뜻을 존중하고 건드리지 않는다. */
+  let selfHostTouched = false;
   for (const input of document.querySelectorAll('input[name="role"]')) {
-    input.addEventListener('change', () => { role = input.value; syncRoleFields(); });
+    input.addEventListener('change', () => {
+      role = input.value;
+      if (!selfHostTouched) el.selfHost.checked = role === P.ROLE.HOST;
+      syncRoleFields();
+    });
   }
-  el.selfHost.addEventListener('change', syncRoleFields);
+  el.selfHost.addEventListener('change', () => { selfHostTouched = true; syncRoleFields(); });
 
   /**
-   * 방송자는 서버를 직접 돌리므로 주소 칸이 필요 없다.
+   * 서버는 **둘 중 아무나** 돌리면 된다. 밖에서 닿을 수 있는 주소를 가진 쪽이 돌린다.
+   * 방송자가 공유기 뒤에 있으면 방송자 주소로는 아무도 못 들어오므로,
+   * 그럴 땐 시청자가 방을 열고 방송자가 그리로 붙는 게 유일한 길이다.
+   *
    * 시청자는 **주소 하나만** 있으면 된다 — 릴레이에 방이 하나뿐이면 서버가 알아서
    * 그 방에 넣어준다. 방 코드는 서버 하나에 방이 여럿일 때만 쓰는 예비 수단이다.
    */
@@ -53,8 +68,19 @@
     el.codeHint.textContent = isHost
       ? '비워두면 새 방을 만듭니다.'
       : '한 서버에 방이 여러 개일 때만 넣으세요.';
-    el.selfHostField.hidden = !isHost;
-    el.serverField.hidden = isHost && el.selfHost.checked;
+    el.selfHostLabel.textContent = isHost
+      ? '이 PC에서 서버도 같이 돌리기'
+      : '이 PC에서 방을 열기';
+    el.selfHostHint.textContent = isHost
+      ? '켜두면 따로 서버를 띄울 필요가 없습니다.'
+      : '방송자가 공유기 뒤에 있어 주소가 안 통할 때 켜세요. 대신 내 주소를 알려주면 됩니다.';
+    el.serverLabel.textContent = isHost ? '접속할 서버 주소' : '방송자 주소';
+    el.serverHint.textContent = isHost
+      ? '시청자가 방을 열었다면 그 주소를 넣으세요.'
+      : '방송자가 알려준 주소를 그대로 붙여넣으세요.';
+    // 서버를 켜는 쪽은 주소 칸이 필요 없다. 역할과 무관하다.
+    el.selfHostField.hidden = false;
+    el.serverField.hidden = el.selfHost.checked;
     // 방송자는 코드를 지정할 일이 있지만, 시청자에겐 기본적으로 감춘다.
     el.codeToggle.hidden = isHost;
     el.codeField.hidden = isHost ? false : !codeShown;
@@ -73,7 +99,8 @@
 
   $('btnJoin').onclick = async () => {
     const name = el.name.value.trim();
-    const selfHosting = role === P.ROLE.HOST && el.selfHost.checked;
+    // 방을 여는 건 역할과 무관하다 — 밖에서 닿을 수 있는 쪽이 연다.
+    const selfHosting = el.selfHost.checked;
     let serverUrl = el.server.value.trim() || DEFAULTS.server;
     let code = P.normalizeRoomCode(el.code.value);
 
@@ -98,6 +125,9 @@
       const best = (r.addresses || [])[0];
       shareInfo = best ? `ws://${best.ip}:${r.port}` : `ws://127.0.0.1:${r.port}`;
       shareAlts = (r.addresses || []).slice(1).map((a) => `${a.name}: ws://${a.ip}:${r.port}`);
+      /* 어떤 주소를 주는지 숨기지 않는다. 사설망·VPN 주소를 "친구에게 이것만"이라고
+         내놓으면 친구는 "닿지 못했습니다"만 보고 끝난다 — 실제로 그렇게 당했다. */
+      shareKind = best ? best.kind : 'lan';
       // 기본 포트가 막혀 비켜간 경우엔 알려줘야 한다 — 친구에게 줄 주소가 달라진다.
       portNote = r.movedFrom
         ? `${r.movedFrom} 포트가 사용 중이라 ${r.port} 포트로 열었습니다.`
@@ -106,7 +136,9 @@
       if (!/^wss?:\/\//i.test(serverUrl)) {
         return showError(el.joinError, '서버 주소는 ws:// 또는 wss:// 로 시작해야 합니다.');
       }
-      shareInfo = role === P.ROLE.HOST ? serverUrl : null;
+      // 남이 연 방에 붙는 쪽은 나눠줄 주소가 없다. 방을 연 사람이 이미 갖고 있다.
+      shareInfo = null;
+      shareKind = null;
     }
 
     lastServerUrl = serverUrl;
@@ -120,12 +152,17 @@
       el.shareAddr.title = shareAlts.length
         ? `이게 안 되면:\n${shareAlts.join('\n')}`
         : '';
+      const label = A.LABEL[shareKind] || A.LABEL.lan;
+      el.shareWho.textContent = label.who;
+      el.shareWarn.textContent = label.note || '';
+      el.shareWarn.hidden = !label.note;
       el.shareRow.hidden = false;
     }
     el.portNote.textContent = portNote || '';
     el.portNote.hidden = !portNote;
 
-    await api.startSession({ role, serverUrl, room: code, name });
+    // 서버를 켠 쪽만 방을 만들 수 있다. 남의 주소에 붙는 쪽은 기다려야 한다.
+    await api.startSession({ role, serverUrl, room: code, name, openRoom: selfHosting });
     el.joinView.hidden = true;
     el.panelView.hidden = false;
     el.roomCode.textContent = code || '……';
@@ -170,7 +207,9 @@
     await api.endSession(); // 릴레이도 여기서 같이 내려간다
     joined = false;
     shareInfo = null;
+    shareKind = null;
     el.shareRow.hidden = true;
+    el.shareWarn.hidden = true;
     el.panelView.hidden = true;
     el.joinView.hidden = false;
     hideError(el.panelError);
@@ -324,6 +363,19 @@
     const url = lastServerUrl || '(주소 없음)';
     if (role === P.ROLE.HOST) {
       return `${url} 에 닿지 못했습니다. 다른 프로그램이 8787 포트를 쓰고 있는지 확인해 주세요.`;
+    }
+    /* 사설망·VPN 주소는 아무리 기다려도 안 된다. 원리상 못 닿는 주소이므로
+       "방화벽 확인해 보세요" 같은 헛다리를 짚게 두지 않는다. */
+    const ip = (url.match(/^wss?:\/\/([^:/]+)/) || [])[1] || '';
+    const kind = ip && /^[\d.]+$/.test(ip) ? A.classify(ip) : null;
+    if (kind === 'lan') {
+      return `${url} 는 상대방 집 공유기 안에서만 쓰는 주소라, 인터넷 너머에서는 닿을 수 없습니다.\n`
+        + '방송자가 공유기를 쓰고 있다면 그 주소로는 아무도 못 들어갑니다.\n'
+        + '대신 내가 방을 열고(시작 화면에서 "이 PC에서 방을 열기") 내 주소를 방송자에게 주세요.';
+    }
+    if (kind === 'vpn') {
+      return `${url} 는 Tailscale 같은 VPN 안에서만 쓰는 주소입니다.\n`
+        + '같은 VPN에 들어가 있지 않으면 닿을 수 없습니다.';
     }
     return `${url} 에 닿지 못했습니다.\n`
       + '· 방송자가 펜패스를 켜고 시작했는지\n'

@@ -650,5 +650,9 @@
     name: session.name,
     clientId: stableClientId(),
     aspect: screenInfo.aspect,
+    /* 이 PC에서 서버를 켠 사람이면 방이 없을 때 만들어도 된다.
+       남의 주소에 붙는 사람은 그러면 안 된다 — 빈 방에 혼자 앉아 놓고
+       "들어왔다"고 하면 방송자가 아직 안 켠 걸 알 방법이 없다. */
+    openRoom: !!session.openRoom,
   });
 })();

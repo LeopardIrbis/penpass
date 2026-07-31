@@ -28,6 +28,12 @@
       return { width: innerWidth, height: innerHeight, aspect: innerWidth / innerHeight };
     },
     endSession: async () => true,
+    startRelay: async (port) => ({
+      ok: true, port: port || 8787,
+      addresses: [{ ip: '14.40.71.59', name: '이더넷', kind: 'public', rank: 0 }],
+    }),
+    stopRelay: async () => true,
+    relayInfo: async () => ({ running: false, port: 8787, addresses: [] }),
     setInteractive: noop,
     getBounds: async () => ({ x: 0, y: 0, width: innerWidth, height: innerHeight }),
     windowFlags: async () => ({ focusable: true, focused: false, alwaysOnTop: false, visible: true }),

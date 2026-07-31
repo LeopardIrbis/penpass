@@ -6,6 +6,7 @@ const os = require('os');
 const http = require('http');
 const net = require('net');
 const { createRelay } = require('../../../server/src/relay.js');
+const { rankAddresses } = require('../../../shared/addresses.js');
 const { createUpdater } = require('./updater.js');
 
 /**
@@ -47,26 +48,12 @@ const updater = createUpdater((state) => {
 });
 
 /**
- * 남들이 이 PC로 접속할 때 쓸 주소 후보를, 쓸모 있는 순서로.
- * Tailscale 같은 VPN 주소가 제일 잘 통한다 — 인터넷 너머에서도 포트포워딩 없이 닿는다.
- * 그 다음이 같은 공유기 안의 사설망, 마지막이 공인 IP(포트포워딩이 필요하다).
+ * 남들이 이 PC로 접속할 때 쓸 주소 후보를, 닿을 수 있는 사람이 많은 순서로.
+ * 공인 IP가 1등이다 — 디스코드 친구는 내 VPN 안에도, 우리 집 공유기 안에도 없다.
+ * 판정 규칙과 문구는 shared/addresses.js 에 있고 거기서 시험한다.
  */
 function shareAddresses() {
-  const rank = (ip) => {
-    if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip)) return 0; // CGNAT — Tailscale 등
-    if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip)) return 1; // 사설망
-    if (/^169\.254\./.test(ip)) return 3; // 링크로컬 — 거의 쓸모없다
-    return 2;
-  };
-  const found = [];
-  for (const [name, addrs] of Object.entries(os.networkInterfaces())) {
-    for (const a of addrs || []) {
-      if (a.family !== 'IPv4' || a.internal) continue;
-      found.push({ ip: a.address, name, rank: rank(a.address) });
-    }
-  }
-  found.sort((a, b) => a.rank - b.rank);
-  return found;
+  return rankAddresses(os.networkInterfaces());
 }
 
 /**

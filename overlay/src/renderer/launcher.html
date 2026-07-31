@@ -30,15 +30,15 @@
   <div class="field" id="selfHostField">
     <label class="checkline">
       <input type="checkbox" id="selfHost" checked>
-      <span>이 PC에서 서버도 같이 돌리기</span>
+      <span id="selfHostLabel">이 PC에서 서버도 같이 돌리기</span>
     </label>
-    <p class="hint text-muted">켜두면 따로 서버를 띄울 필요가 없습니다.</p>
+    <p class="hint text-muted" id="selfHostHint">켜두면 따로 서버를 띄울 필요가 없습니다.</p>
   </div>
 
   <div class="field" id="serverField" hidden>
-    <label for="server">방송자 주소</label>
-    <input class="input" id="server" placeholder="ws://100.115.10.66:8787">
-    <p class="hint text-muted">방송자가 알려준 주소를 그대로 붙여넣으세요.</p>
+    <label for="server" id="serverLabel">방송자 주소</label>
+    <input class="input" id="server" placeholder="ws://14.40.71.59:8787">
+    <p class="hint text-muted" id="serverHint">방송자가 알려준 주소를 그대로 붙여넣으세요.</p>
   </div>
 
   <div class="field" id="codeField" hidden>
@@ -78,10 +78,11 @@
   </div>
 
   <div class="share-row" id="shareRow" hidden>
-    <span class="text-muted">친구에게 이것만</span>
+    <span class="text-muted" id="shareWho">친구에게 이것만</span>
     <code id="shareAddr">—</code>
     <button class="btn btn-secondary" id="btnCopyAddr">복사</button>
   </div>
+  <p class="error" id="shareWarn" hidden></p>
   <p class="hint text-muted" id="portNote" hidden></p>
 
   <h6 class="text-muted">참가자</h6>
@@ -118,6 +119,7 @@
 </section>
 
 <script src="../../../shared/protocol.js"></script>
+<script src="../../../shared/addresses.js"></script>
 <script src="dev-shim.js"></script>
 <script src="launcher.js"></script>
 </body>
