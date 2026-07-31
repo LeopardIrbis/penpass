@@ -8,6 +8,7 @@ const net = require('net');
 const { createRelay } = require('../../../server/src/relay.js');
 const { rankAddresses } = require('../../../shared/addresses.js');
 const { createUpdater } = require('./updater.js');
+const { createTunnel } = require('./tunnel.js');
 
 /**
  * 메인 프로세스가 예외 하나로 통째로 죽으면 사용자는 스택 트레이스 대화상자만 본다.
@@ -44,6 +45,14 @@ let quitting = false; // 진짜 종료 중 — 창 닫기 가로채기를 풀어
 const updater = createUpdater((state) => {
   if (launcherWin && !launcherWin.isDestroyed()) {
     launcherWin.webContents.send('update-state', state);
+  }
+});
+
+/* 터널도 같은 방식으로 상태를 흘려보낸다. 주소가 나오기까지 십여 초가 걸리므로
+   "여는 중"을 보여주지 않으면 사용자는 멈춘 줄 안다. */
+const tunnel = createTunnel((state) => {
+  if (launcherWin && !launcherWin.isDestroyed()) {
+    launcherWin.webContents.send('tunnel-state', state);
   }
 });
 
@@ -142,6 +151,7 @@ async function tryStartRelay(preferred) {
 }
 
 async function stopRelay() {
+  tunnel.stop();
   if (!relay) return;
   await relay.instance.close();
   relay = null;
@@ -338,6 +348,14 @@ app.whenReady().then(() => {
 
   ipcMain.handle('relay-start', (_e, port) => startRelay(Number(port) || DEFAULT_PORT));
   ipcMain.handle('relay-stop', () => stopRelay());
+
+  /* 터널. 릴레이가 떠 있어야 의미가 있으므로 포트는 릴레이에서 가져온다. */
+  ipcMain.handle('tunnel-start', async () => {
+    if (!relay) return { ok: false, message: '먼저 이 PC에서 서버를 켜야 합니다.' };
+    return tunnel.start(relay.port);
+  });
+  ipcMain.handle('tunnel-stop', () => { tunnel.stop(); return true; });
+  ipcMain.handle('tunnel-state', () => ({ ...tunnel.state, available: tunnel.available() }));
   ipcMain.handle('relay-info', () => ({
     running: !!relay,
     port: relay ? relay.port : DEFAULT_PORT,

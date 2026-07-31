@@ -13,6 +13,12 @@ contextBridge.exposeInMainWorld('penpass', {
   stopRelay: () => ipcRenderer.invoke('relay-stop'),
   relayInfo: () => ipcRenderer.invoke('relay-info'),
 
+  /** 공유기 뒤에서도 밖에서 닿게 해주는 터널. */
+  startTunnel: () => ipcRenderer.invoke('tunnel-start'),
+  stopTunnel: () => ipcRenderer.invoke('tunnel-stop'),
+  tunnelState: () => ipcRenderer.invoke('tunnel-state'),
+  onTunnel: (fn) => ipcRenderer.on('tunnel-state', (_e, s) => fn(s)),
+
   /** 오버레이의 클릭통과를 켜고 끈다. true면 마우스를 받는다. */
   setInteractive: (on) => ipcRenderer.send('set-interactive', !!on),
 

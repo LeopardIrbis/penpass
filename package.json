@@ -11,6 +11,8 @@
     "server": "node server/src/index.js",
     "test": "node server/test/smoke.js && node server/test/vacant-host.test.js && node overlay/test/render.test.js && node overlay/test/addresses.test.js && node tools/verify-findings.js",
     "test:nat": "node tools/check-viewer-hosts.js",
+    "test:tunnel": "node tools/check-tunnel.js",
+    "fetch:cloudflared": "node tools/fetch-cloudflared.js",
     "verify": "node tools/verify-findings.js",
     "test:app": "node tools/electron-check.js",
     "dev:host": "node tools/fake-host.js",
@@ -39,6 +41,12 @@
       "shared/**/*",
       "package.json",
       "!**/*.test.js"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/cloudflared.exe",
+        "to": "cloudflared.exe"
+      }
     ],
     "publish": [
       {

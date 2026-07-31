@@ -42,6 +42,10 @@ jobs:
           fi
           echo "버전 $PKG 확인"
 
+      # 52MB 라 저장소에 넣지 않는다. 빌드할 때 받아서 앱 안에 넣는다.
+      - name: cloudflared 받기
+        run: npm run fetch:cloudflared
+
       - name: 빌드 후 릴리스에 올리기
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

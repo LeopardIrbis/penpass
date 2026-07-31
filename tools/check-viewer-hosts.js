@@ -122,8 +122,11 @@ async function main() {
     check('시청자는 기본으로 꺼져 있다 (보통은 주소만 받는다)',
       await vl.eval('!document.getElementById("selfHost").checked'));
 
+    /* 여기서 보려는 건 "공유기 뒤 방송자가 시청자 방에 붙는가"다.
+       터널을 켜면 주소가 터널 주소로 바뀌어 이 PC 주소 고르기를 못 본다 — 꺼두고 본다. */
     await vl.eval(`
       document.getElementById('selfHost').click();
+      document.getElementById('useTunnel').checked = false;
       document.getElementById('name').value='두더지';
       setTimeout(()=>document.getElementById('btnJoin').click(),0); true`);
 

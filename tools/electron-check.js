@@ -236,8 +236,12 @@ async function run(host) {
   check('"이 PC에서 서버도" 가 기본으로 켜짐', await hostLauncher.eval('document.getElementById("selfHost").checked'));
   check('서버를 직접 돌리면 주소 칸은 숨김', await hostLauncher.eval('document.getElementById("serverField").hidden'));
 
+  /* 여기서 보려는 건 이 PC 주소를 제대로 고르고 알려주는가다.
+     터널은 켜면 주소가 wss://...trycloudflare.com 으로 바뀌므로 끄고 본다.
+     터널 자체는 tools/check-tunnel-app.js 가 따로 확인한다. */
   // 클릭은 다음 틱으로 미룬다. 핸들러가 도는 동안 CDP 응답을 기다리지 않기 위해서다.
   await hostLauncher.eval(`
+    document.getElementById('useTunnel').checked = false;
     document.getElementById('name').value = '낙타우유';
     document.getElementById('code').value = '';
     setTimeout(() => document.getElementById('btnJoin').click(), 0); true`);

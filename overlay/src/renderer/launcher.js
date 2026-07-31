@@ -11,6 +11,7 @@
     codeField: $('codeField'), codeHint: $('codeHint'),
     selfHost: $('selfHost'), selfHostField: $('selfHostField'), serverField: $('serverField'),
     selfHostLabel: $('selfHostLabel'), selfHostHint: $('selfHostHint'),
+    tunnelField: $('tunnelField'), useTunnel: $('useTunnel'), tunnelHint: $('tunnelHint'),
     serverLabel: $('serverLabel'), serverHint: $('serverHint'),
     codeToggle: $('btnCodeToggle'),
     shareRow: $('shareRow'), shareAddr: $('shareAddr'), hostOnly: $('hostOnly'),
@@ -81,6 +82,8 @@
     // 서버를 켜는 쪽은 주소 칸이 필요 없다. 역할과 무관하다.
     el.selfHostField.hidden = false;
     el.serverField.hidden = el.selfHost.checked;
+    // 터널은 이 PC에서 서버를 켤 때만 의미가 있다.
+    el.tunnelField.hidden = !el.selfHost.checked;
     // 방송자는 코드를 지정할 일이 있지만, 시청자에겐 기본적으로 감춘다.
     el.codeToggle.hidden = isHost;
     el.codeField.hidden = isHost ? false : !codeShown;
@@ -132,6 +135,23 @@
       portNote = r.movedFrom
         ? `${r.movedFrom} 포트가 사용 중이라 ${r.port} 포트로 열었습니다.`
         : r.reused ? '이미 떠 있던 펜패스 서버에 붙었습니다.' : null;
+
+      /* 터널을 켜면 이 PC 주소 대신 그 주소를 나눠준다. 공유기가 있든 없든,
+         ISP 가 포트를 막든 말든 통한다 — 밖으로 나가는 연결만 쓰기 때문이다. */
+      if (el.useTunnel.checked && api.startTunnel) {
+        setBusy(true, '인터넷 주소를 여는 중… (십여 초 걸립니다)');
+        const t = await api.startTunnel();
+        setBusy(false);
+        if (t.ok && t.url) {
+          shareInfo = t.url;
+          shareKind = 'tunnel';
+          shareAlts = [`이 PC 안에서: ws://127.0.0.1:${r.port}`, ...shareAlts];
+        } else {
+          // 터널이 안 서도 앱은 쓸 수 있다. 다만 누가 닿을 수 있는지는 정직하게 남긴다.
+          portNote = [portNote, `인터넷 주소를 열지 못했습니다. ${t.message || ''}`]
+            .filter(Boolean).join('\n');
+        }
+      }
     } else {
       if (!/^wss?:\/\//i.test(serverUrl)) {
         return showError(el.joinError, '서버 주소는 ws:// 또는 wss:// 로 시작해야 합니다.');
@@ -416,6 +436,13 @@
   }
   if (api.onUpdate) api.onUpdate(renderUpdate);
   if (api.updateState) api.updateState().then(renderUpdate).catch(() => {});
+
+  /** 오래 걸리는 일을 하는 동안 버튼을 막고 뭘 하는 중인지 적는다. */
+  function setBusy(on, message) {
+    const btn = $('btnJoin');
+    btn.disabled = !!on;
+    btn.textContent = on ? (message || '여는 중…') : '시작';
+  }
 
   function showError(node, message) {
     node.textContent = message;
