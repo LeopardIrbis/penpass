@@ -1,7 +1,7 @@
 {
   "name": "penpass",
   "productName": "펜패스",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "description": "화면공유 위에 같이 낙서하는 투명 오버레이",
   "main": "overlay/src/main/main.js",
