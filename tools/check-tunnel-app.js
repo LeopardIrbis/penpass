@@ -15,6 +15,14 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const WebSocket = require(path.join(ROOT, 'node_modules', 'ws'));
 
+/* 개발 중에는 vendor/cloudflared.exe 를, 포장하면 resources/cloudflared.exe 를 본다.
+   서로 다른 경로라 개발 모드만 돌려보고 "된다"고 하면 안 된다.
+     set PENPASS_EXE=dist\win-unpacked\PenPass.exe && node tools/check-tunnel-app.js */
+const EXE = process.env.PENPASS_EXE ? path.resolve(ROOT, process.env.PENPASS_EXE) : null;
+const ELECTRON = EXE || require('electron');
+const LAUNCH_ARGS = EXE ? [] : ['.'];
+const PROC_NAME = EXE ? path.basename(EXE) : 'electron.exe';
+
 let failures = 0;
 const check = (label, ok, detail) => {
   if (ok) console.log(`  ok   ${label}`);
@@ -23,7 +31,7 @@ const check = (label, ok, detail) => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function killStrays() {
-  spawnSync('taskkill', ['/IM', 'electron.exe', '/T', '/F'], { stdio: 'ignore' });
+  spawnSync('taskkill', ['/IM', PROC_NAME, '/T', '/F'], { stdio: 'ignore' });
   spawnSync('taskkill', ['/IM', 'cloudflared.exe', '/T', '/F'], { stdio: 'ignore' });
 }
 
@@ -43,8 +51,8 @@ class App {
     this.label = label; this.port = port; this.log = '';
     this.profile = path.join(os.tmpdir(), `penpass-tun-${label}`);
     fs.rmSync(this.profile, { recursive: true, force: true });
-    this.proc = spawn(require('electron'), [
-      '.', `--remote-debugging-port=${port}`, `--user-data-dir=${this.profile}`,
+    this.proc = spawn(ELECTRON, [
+      ...LAUNCH_ARGS, `--remote-debugging-port=${port}`, `--user-data-dir=${this.profile}`,
     ], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PENPASS_NO_DIALOG: '1' } });
     const grab = (b) => { this.log += b.toString(); };
     this.proc.stdout.on('data', grab); this.proc.stderr.on('data', grab);
