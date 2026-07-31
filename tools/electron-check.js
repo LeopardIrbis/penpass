@@ -249,6 +249,20 @@ async function run(host) {
   const hostOverlay = await host.page('overlay.html', 'typeof window.PenPassRender === "object"');
   check('방송자 오버레이가 뜸', true);
 
+  /* 방송자 창은 화면 전체를 덮어야 한다. Windows 는 창을 만들 때 작업표시줄만큼
+     잘라내려 하고(2560x1440 → 2560x1392), 그러면 시청자에게 알려주는 화면 비율과
+     실제 캔버스 비율이 달라져 낙서가 세로로 밀린 자리에 찍힌다. */
+  const geom = JSON.parse(await hostOverlay.eval(`
+    Promise.all([window.penpass.getBounds(), window.penpass.screenInfo()])
+      .then(([b, s]) => JSON.stringify({ b, s,
+        canvas: [document.getElementById('ink').width, document.getElementById('ink').height] }))`));
+  check('방송자 창이 화면 전체를 덮음',
+    geom.b.width === geom.s.width && geom.b.height === geom.s.height,
+    `창 ${geom.b.width}x${geom.b.height} vs 화면 ${geom.s.width}x${geom.s.height}`);
+  check('알려주는 화면 비율과 실제 캔버스 비율이 같음',
+    Math.abs(geom.canvas[0] / geom.canvas[1] - geom.s.aspect) < 0.005,
+    `캔버스 ${(geom.canvas[0] / geom.canvas[1]).toFixed(3)} vs 알림 ${geom.s.aspect.toFixed(3)}`);
+
   // 기본 포트가 막혀 있으므로 앱은 다음 포트로 비켜가야 한다. 어디로 갔는지 찾는다.
   let health = null;
   let relayPort = null;

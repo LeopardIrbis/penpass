@@ -224,6 +224,12 @@ function createOverlay() {
     });
   }
 
+  /* 방송자 창은 화면 전체를 덮어야 한다. 만들 때 크기를 줬는데도 Windows 가
+     작업표시줄만큼 잘라내므로(2560x1440 → 2560x1392) 만든 뒤에 다시 박아 넣는다.
+     이게 어긋나면 시청자에게 알려주는 화면 비율과 실제 캔버스 비율이 달라져서
+     낙서가 세로로 밀린 자리에 찍힌다. */
+  if (isHost) overlayWin.setBounds(display.bounds);
+
   overlayWin.setAlwaysOnTop(true, 'screen-saver');
   overlayWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   overlayWin.setIgnoreMouseEvents(true, { forward: true });

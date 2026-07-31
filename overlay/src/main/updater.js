@@ -74,11 +74,12 @@ function createUpdater(send) {
   return {
     get state() { return state; },
 
-    /** 앱이 뜨고 조금 뒤에 한 번, 그다음부터는 한 시간마다. */
+    /** 켜자마자 한 번, 그다음부터는 한 시간마다. */
     start() {
       const why = available();
       if (why) { push({ status: 'unsupported', message: why }); return; }
-      setTimeout(() => this.check(), 4000);
+      // 기다릴 이유가 없다. 확인은 네트워크에서 도는 일이라 앱을 붙잡지 않는다.
+      this.check();
       timer = setInterval(() => this.check(), CHECK_INTERVAL_MS);
     },
 
